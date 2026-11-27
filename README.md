@@ -7,20 +7,43 @@ SFF* is a novel sampling-based planner for multi-goal path planning among obstac
 ![Expanded trees with computed path](./docs/sff-expansion.png)
 
 # Dependencies
-Most of the dependencies are already include in the `lib` folder (FLANN for nearest neighbours search & RapidXML for parsing of the configuration file), however there are other dependencies, which you must install on your own:
- * **GCC compiler** -- CLANG can be used as well, you only need to change the `makefile`. Version of the used code is c++17, please download the proper versions of compilers on your own.
- * **GMP** -- more info [here](https://gmplib.org/).
- * **RAPID library** -- this library could not be included for its licensing terms, even though it is free to use for non-commercial projects. You can request your own copy [here](http://gamma.cs.unc.edu/OBB/). After obtaining one, insert the source code to the `lib/rapid-2.0.1` folder, it will be automatically compiled in the next step
- * **Handler of TSP Solvers obst_tsp** -- this handler is required for the implementation of `Lazy TSP` algorithm. However, if you are interested only in the Space Filling Forest algorithm, you don't need to install this one. The handler is not publicly available, but feel free to contact us for further informations.
+RapidXML and a copy of FLANN are included in `lib`. The instructions below use Ubuntu's FLANN package.
+
+ * **GCC compiler** -- C++17 support is required. Clang can also be used by changing `CXX` in the `makefile`.
+ * **GMP** -- [project website](https://gmplib.org/); install `libgmp-dev`.
+ * **FLANN and LZ4** -- install `libflann-dev` and `liblz4-dev`.
+ * **RAPID 2.01** -- [source files](https://github.com/vistalab/dwi-tools-source/tree/1c35565358271662a520cd69d7d1511d02339437/RAPID201). Place them directly in **`lib/rapid-2.01`** and retain the included license notices (educational, research and nonprofit use).
+ * **Handler of TSP Solvers obst_tsp** -- required only for `Lazy TSP`, not SFF*. It is not publicly available; contact the project authors if needed.
+
+On Ubuntu 24.04:
+
+```bash
+sudo apt update
+sudo apt install build-essential curl libgmp-dev libflann-dev liblz4-dev
+```
 
 # How to compile
-After inserting the RAPID source code to the folder specified in the previous step, run compilation of all dependencies by
-```
-make install
-```
-After successfull compilation of dependencies, run
-```
-make
+From the repository root, download and build RAPID, then compile SFF*. This bypasses RAPID's legacy Makefile, which expects files from its original project. With system FLANN, `make install` is unnecessary.
+
+```bash
+(
+  set -e
+  mkdir -p lib/rapid-2.01
+  rapid_url="https://raw.githubusercontent.com/vistalab/dwi-tools-source/1c35565358271662a520cd69d7d1511d02339437/RAPID201"
+
+  for file in RAPID.C build.C collide.C overlap.C \
+              RAPID.H RAPID_private.H RAPID_version.H \
+              matvec.H moments.H obb.H overlap.H; do
+    curl -fsSL --retry 3 "$rapid_url/$file" -o "lib/rapid-2.01/$file"
+  done
+
+  (
+    cd lib/rapid-2.01
+    g++ -std=c++98 -O2 -c RAPID.C build.C collide.C overlap.C
+    ar rcs libRAPID.a RAPID.o build.o collide.o overlap.o
+  )
+  make
+)
 ```
 This will create executable file `main` in the folder `release`.
 
@@ -29,7 +52,16 @@ The compiled executable might be executed by calling
 ```
 ./release/main configuration-file [iteration-id]
 ```
-The iteration-id argument is optional and it is used only for proper file indexing. Structure of the required configuration file is described in the next section. You can also use prepared example files `test_2D.xml`, `test_building.xml` or `test_triang.xml`.
+The iteration-id argument is optional and it is used only for proper file indexing. Structure of the required configuration file is described in the next section. You can also use prepared example files `test_sff_2D.xml`, `test_2D.xml`, `test_building.xml` or `test_triang.xml`.
+
+Run the SFF* example (`solver="sff"`, `optimize="true"`) from the repository root:
+
+```bash
+mkdir -p output
+./release/main test_sff_2D.xml
+```
+
+Results are saved in `output/`; check `params.csv` for `solved`. The original `test_2D.xml` and `test_triang.xml` select Lazy TSP and require `obst_tsp`.
 
 # Input/Output graphic files
 The program accepts standard OBJ files or specialized 2D tri files. It is a plain text file, each row might represent point, line, or triangle:
